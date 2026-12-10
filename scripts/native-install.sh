@@ -41,6 +41,7 @@ NC='\033[0m' # No Color
 SKIP_GUI=false
 SKIP_DEPS=false
 INSTALL_DIR="$HOME/.local/bin"
+RDFM_REV="6285842d7aa2da2cd48822df450a18401de13478"
 
 # Determine project directory at script start (before any cd commands)
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -252,7 +253,7 @@ install_system_deps() {
 
             GO_AVAIL=$(get_apt_version "golang-go")
             result=0
-            check_requirement "Go" "go" "1.20" "golang-go" "$GO_AVAIL" || result=$?
+            check_requirement "Go" "go" "1.26.0" "golang-go" "$GO_AVAIL" || result=$?
             case $result in
                 1) install_go=true ;;
                 2) version_errors=$((version_errors + 1)) ;;
@@ -309,7 +310,7 @@ install_system_deps() {
 
             GO_AVAIL=$(get_dnf_version "golang")
             result=0
-            check_requirement "Go" "go" "1.20" "golang" "$GO_AVAIL" || result=$?
+            check_requirement "Go" "go" "1.26.0" "golang" "$GO_AVAIL" || result=$?
             case $result in
                 1) install_go=true ;;
                 2) version_errors=$((version_errors + 1)) ;;
@@ -370,7 +371,7 @@ install_system_deps() {
 
             GO_AVAIL=$(get_pacman_version "go")
             result=0
-            check_requirement "Go" "go" "1.20" "go" "$GO_AVAIL" || result=$?
+            check_requirement "Go" "go" "1.26.0" "go" "$GO_AVAIL" || result=$?
             case $result in
                 1) install_go=true ;;
                 2) version_errors=$((version_errors + 1)) ;;
@@ -426,7 +427,7 @@ install_system_deps() {
 
             GO_AVAIL=$(get_zypper_version "go")
             result=0
-            check_requirement "Go" "go" "1.20" "go" "$GO_AVAIL" || result=$?
+            check_requirement "Go" "go" "1.26.0" "go" "$GO_AVAIL" || result=$?
             case $result in
                 1) install_go=true ;;
                 2) version_errors=$((version_errors + 1)) ;;
@@ -474,7 +475,7 @@ install_system_deps() {
             log_info "  - pipx"
             log_info "  - git"
             log_info "For rdfm-artifact:"
-            log_info "  - Go 1.20+"
+            log_info "  - Go 1.26.0+"
             log_info "  - CMake"
             log_info "  - Build tools (gcc, make)"
             log_info "  - liblzma, libglib2.0, libssl"
@@ -495,9 +496,11 @@ install_rdfm_artifact() {
     # Create install directory if it doesn't exist
     mkdir -p "$INSTALL_DIR"
 
-    # Clone rdfm repository
+    # Clone rdfm repository at pinned revision
     TEMP_DIR=$(mktemp -d)
     git clone --depth 1 https://github.com/antmicro/rdfm.git "$TEMP_DIR/rdfm"
+    git -C "$TEMP_DIR/rdfm" fetch --depth 1 origin "$RDFM_REV"
+    git -C "$TEMP_DIR/rdfm" checkout "$RDFM_REV"
 
     # Build go-xdelta first
     log_info "Building go-xdelta library..."

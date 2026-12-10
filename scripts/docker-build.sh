@@ -16,7 +16,7 @@ BUILD_ARGS=(
     --build-arg "UNAME=$(whoami)"
     --build-arg "UID=$(id -u)"
     --build-arg "GID=$(id -g)"
-    --build-arg "RDFM_REV=c36e6a9072cf2f0a2b05c75a0a67f9040f1e9243"
+    --build-arg "RDFM_REV=6285842d7aa2da2cd48822df450a18401de13478"
 )
 
 # Add --no-cache if requested

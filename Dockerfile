@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Go
-ARG GO_VERSION=1.21.6
+ARG GO_VERSION=1.26.0
 RUN wget -q https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz \
     && tar -C /usr/local -xzf go${GO_VERSION}.linux-amd64.tar.gz \
     && rm go${GO_VERSION}.linux-amd64.tar.gz
@@ -35,9 +35,11 @@ RUN git clone --depth 1 https://github.com/antmicro/go-xdelta.git \
     && make -j$(nproc) \
     && make install
 
-# Clone RDFM repository and build rdfm-artifact
+# Clone RDFM repository at pinned revision and build rdfm-artifact
+ARG RDFM_REV=6285842d7aa2da2cd48822df450a18401de13478
 RUN git clone --depth 1 https://github.com/antmicro/rdfm.git \
-    && cd rdfm/tools/rdfm-artifact \
+    && cd rdfm && git fetch --depth 1 origin $RDFM_REV && git checkout $RDFM_REV \
+    && cd tools/rdfm-artifact \
     && make
 
 # =============================================================================

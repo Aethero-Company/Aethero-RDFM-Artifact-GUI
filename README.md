@@ -82,7 +82,7 @@ The Docker image is built with your user's UID/GID to ensure files created by `r
 This method has the following dependencies:
 
 1. CMake >= 3.25.1
-2. Go >= 1.20
+2. Go >= 1.26.0
 
 ### Automated installer
 
