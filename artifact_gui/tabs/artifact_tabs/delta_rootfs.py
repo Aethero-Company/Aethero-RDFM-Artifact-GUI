@@ -56,7 +56,10 @@ class DeltaRootfsCreator(BaseTab):
         # Device type for delta
         self.delta_device_type_var, self.delta_device_type_combo = (
             self.create_labeled_combo(
-                self.delta_frame, "Device Type:", row=1, values=SUPPORTED_DEVICE_TYPES
+                self.delta_frame,
+                "Device Type:",
+                row=1,
+                values=list(SUPPORTED_DEVICE_TYPES),
             )
         )
 
@@ -114,7 +117,7 @@ class DeltaRootfsCreator(BaseTab):
         """Create a delta rootfs artifact from base and target artifacts"""
         base_artifact = self.base_artifact_var.get().strip()
         target_artifact = self.target_artifact_var.get().strip()
-        device_type = self.delta_device_type_var.get().strip()
+        device_type = SUPPORTED_DEVICE_TYPES[self.delta_device_type_var.get()]
         artifact_name = self.delta_artifact_name_var.get().strip()
         delta_algorithm = self.delta_algorithm_var.get().strip()
 

@@ -56,7 +56,10 @@ class ZephyrCreator(BaseTab):
         # Device type
         self.zephyr_device_type_var, self.zephyr_device_type_combo = (
             self.create_labeled_combo(
-                self.zephyr_frame, "Device Type:", row=1, values=SUPPORTED_DEVICE_TYPES
+                self.zephyr_frame,
+                "Device Type:",
+                row=1,
+                values=list(SUPPORTED_DEVICE_TYPES),
             )
         )
 
@@ -84,7 +87,7 @@ class ZephyrCreator(BaseTab):
     def create_zephyr_artifact(self) -> None:
         """Create a Zephyr MCUBoot artifact"""
         input_file = self.zephyr_bin_input_var.get().strip()
-        device_type = self.zephyr_device_type_var.get().strip()
+        device_type = SUPPORTED_DEVICE_TYPES[self.zephyr_device_type_var.get()]
 
         # Validate required fields
         if not self.validate_required_fields(

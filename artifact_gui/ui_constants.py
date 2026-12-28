@@ -89,8 +89,19 @@ COMMAND_TRUNCATE_LENGTH: int = 97  # Length before adding "..."
 # DEVICE TYPES
 # =============================================================================
 
-# Supported device types for artifact creation
-SUPPORTED_DEVICE_TYPES: list[str] = ["p3509-a02-p3767-0000"]
+# Supported device types for artifact creation: name shown in the GUI -> Yocto
+# machine name that the artifact is built with
+SUPPORTED_DEVICE_TYPES: dict[str, str] = {
+    "NxN - Orin NX 16GB (P3509)": "p3509-a02-p3767-0000",
+    "NxN - Orin NX 8GB": "p3768-0000-p3767-0001",
+    "NxA - AGX Orin (P3701-0000)": "jetson-agx-orin-devkit",
+    "NxA - AGX Orin 32GB": "p3737-0000-p3701-0004",
+    "NxA - AGX Orin 64GB": "p3737-0000-p3701-0005",
+    "NxA - AGX Orin Industrial 64GB": "jetson-agx-orin-devkit-industrial",
+    "NxA - Thor T5000": "jetson-agx-thor-devkit",
+    "NxA - Thor T4000": "jetson-agx-thor-t4000",
+    "NxN - Orin NX 16GB (P3768)": "p3768-0000-p3767-0000",
+}
 
 # =============================================================================
 # DOCKER ARTIFACT SETTINGS

@@ -95,7 +95,7 @@ class ArchiveTab(BaseTab):
             start_col=3,
         )
         self.device_type_var, _ = self.create_labeled_combo(
-            parent, "Device Type:", row=device_row, values=SUPPORTED_DEVICE_TYPES
+            parent, "Device Type:", row=device_row, values=list(SUPPORTED_DEVICE_TYPES)
         )
 
     def create_table(
@@ -169,7 +169,7 @@ class ArchiveTab(BaseTab):
             The settings, or None after telling the user what is wrong
         """
         name = self.artifact_name_var.get().strip()
-        device_type = self.device_type_var.get().strip()
+        device_type = SUPPORTED_DEVICE_TYPES[self.device_type_var.get()]
         if not self.validate_required_fields(
             other_fields | {"Artifact Name": name, "Device Type": device_type}
         ):
