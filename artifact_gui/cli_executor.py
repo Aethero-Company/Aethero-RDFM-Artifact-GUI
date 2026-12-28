@@ -43,6 +43,12 @@ class CLIExecutor:
             True if cancellation was successful, False otherwise
         """
         with self.process_lock:
+            if self.is_running and not self.current_process:
+                # The work is being done in Python, which checks cancel_requested
+                if not self.cancel_requested:
+                    self.cancel_requested = True
+                    self.output_queue.put(("status", "Trying to cancel..."))
+                return True
             if self.current_process and self.is_running:
                 try:
                     if force or self.cancel_requested:

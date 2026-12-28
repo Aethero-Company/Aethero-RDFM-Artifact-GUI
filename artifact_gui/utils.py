@@ -8,6 +8,7 @@ across the application.
 import re
 import shutil
 import tarfile
+import textwrap
 import tkinter as tk
 from collections import defaultdict
 from pathlib import Path
@@ -25,6 +26,9 @@ if TYPE_CHECKING:
     from artifact_gui.cli_executor import CLIExecutor
 
 logger = get_logger(__name__)
+
+# Larger files that happen to be called "index" are not shown
+INDEX_SIZE_LIMIT = 64 * 1024
 
 
 def resolve_path(path_str: str) -> Path | None:
@@ -413,6 +417,21 @@ def pprint_tar_contents(tar_path: str) -> str:
     return _pprint_struct(struct)
 
 
+def is_index_file(member: tarfile.TarInfo) -> bool:
+    """Check if a file tells the updater on the device what to install.
+
+    Args:
+        member: File in an update archive
+    """
+    *directories, name = member.name.strip("/").split("/")
+    return (
+        member.isfile()
+        and len(directories) <= 1
+        and re.fullmatch(r"index([.-](append|remove))?", name) is not None
+        and member.size <= INDEX_SIZE_LIMIT
+    )
+
+
 def pprint_tar_contents_from_fileobj(fileobj: BinaryIO) -> str:
     """Print tar contents from file object (no disk extraction).
 
@@ -423,10 +442,14 @@ def pprint_tar_contents_from_fileobj(fileobj: BinaryIO) -> str:
         Formatted tree structure of tar contents
     """
     struct = make_nested_dict()
+    indexes = ""
 
     with tarfile.open(fileobj=fileobj, mode="r:gz") as tar:
         for member in tar:
             parts = member.name.strip("/").split("/")
+            if is_index_file(member):
+                text = tar.extractfile(member).read().decode(errors="replace")
+                indexes += f"\n{member.name}:\n{textwrap.indent(text, '    ')}"
 
             current = struct
             for part in parts[:-1]:
@@ -437,7 +460,7 @@ def pprint_tar_contents_from_fileobj(fileobj: BinaryIO) -> str:
             elif member.isfile():
                 current["__files__"].append(parts[-1])
 
-    return _pprint_struct(struct)
+    return _pprint_struct(struct) + indexes
 
 
 def _pprint_struct(struct: dict, out_str: str = "", depth: int = 0) -> str:
@@ -463,6 +486,10 @@ def _pprint_struct(struct: dict, out_str: str = "", depth: int = 0) -> str:
 FILETYPES_ALL: list[tuple[str, str]] = [("All files", "*.*")]
 FILETYPES_RDFM: list[tuple[str, str]] = [("RDFM artifacts", "*.rdfm")]
 FILETYPES_TAR: list[tuple[str, str]] = [("Gzip archives", "*.tar.gz *.tgz")]
+FILETYPES_IMAGE: list[tuple[str, str]] = [("Image archives", "*.tar.gz *.tgz *.tar")]
+FILETYPES_DELTA_BASE: list[tuple[str, str]] = [
+    ("Artifacts and image archives", "*.rdfm *.tar.gz *.tgz *.tar"),
+]
 FILETYPES_COMPOSE: list[tuple[str, str]] = [("YAML Files", "*.yml *.yaml")]
 FILETYPES_ZEPHYR: list[tuple[str, str]] = [("Zephyr Binaries", "*.bin")]
 FILETYPES_ROOTFS: list[tuple[str, str]] = [
