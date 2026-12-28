@@ -6,6 +6,7 @@ Based on Aethero brand colors from https://aethero.com
 
 import tkinter as tk
 from pathlib import Path
+from tkinter import font as tkfont
 from tkinter import ttk
 
 from PIL import Image, ImageTk
@@ -58,6 +59,13 @@ class AetheroTheme:
     TAB_BORDER = "#a1a1a1"  # Tab bottom border
 
     TK_VERSION_CONSOLAS = 8.6
+
+    # Vertical padding added to the font height for each Treeview row
+    TREE_ROW_PADDING = 8
+
+    # Tk option database priority ("interactive"). Desktop X resources load at
+    # a lower priority, so they cannot override colors set at this level.
+    OPTION_PRIORITY = 80
 
     @classmethod
     def get_logo_path(cls) -> str | None:
@@ -125,6 +133,22 @@ class AetheroTheme:
             background=cls.DARK_BG,
             foreground=cls.PRIMARY_TEXT,
             font=("TkDefaultFont", 10),
+            bordercolor=cls.LIGHT_GRAY,
+            lightcolor=cls.MID_GRAY,
+            darkcolor=cls.MID_GRAY,
+            troughcolor=cls.DARK_BG,
+            selectbackground=cls.PRIMARY_BLUE,
+            selectforeground="#ffffff",
+        )
+
+        # clam maps hovered and disabled widgets to light backgrounds, which makes
+        # the light theme text unreadable. Replace those maps for every widget.
+        style.map(
+            ".",
+            background=[("disabled", cls.FRAME_BG), ("active", cls.LIGHT_GRAY)],
+            foreground=[("disabled", cls.MUTED_TEXT)],
+            selectbackground=[("!focus", cls.LIGHT_GRAY)],
+            selectforeground=[("!focus", cls.PRIMARY_TEXT)],
         )
 
         # TFrame styles - use FRAME_BG to blend with label frames
@@ -205,7 +229,7 @@ class AetheroTheme:
 
         style.map(
             "Delete.TButton",
-            background=[("active", "#5a1018"), ("pressed", cls.BTN_DELETE_BORDER)],
+            background=[("active", "#4f0f16"), ("pressed", cls.BTN_DELETE_BORDER)],
         )
 
         # TEntry styles
@@ -232,6 +256,12 @@ class AetheroTheme:
             fieldbackground=[("readonly", cls.MID_GRAY)],
             selectbackground=[("readonly", cls.BTN_ADD_BG)],
             selectforeground=[("readonly", cls.PRIMARY_TEXT)],
+            background=[("active", cls.LIGHT_GRAY), ("pressed", cls.LIGHT_GRAY)],
+            foreground=[
+                ("disabled", cls.MUTED_TEXT),
+                ("readonly", cls.PRIMARY_TEXT),
+            ],
+            arrowcolor=[("disabled", cls.MUTED_TEXT)],
         )
 
         # TSpinbox styles
@@ -243,6 +273,20 @@ class AetheroTheme:
             insertcolor=cls.PRIMARY_TEXT,
             arrowcolor=cls.SECONDARY_TEXT,
             bordercolor=cls.LIGHT_GRAY,
+        )
+
+        style.map(
+            "TSpinbox",
+            background=[("active", cls.LIGHT_GRAY)],
+            arrowcolor=[("disabled", cls.MUTED_TEXT)],
+        )
+
+        # TMenubutton styles
+        style.configure(
+            "TMenubutton",
+            background=cls.MID_GRAY,
+            foreground=cls.PRIMARY_TEXT,
+            arrowcolor=cls.SECONDARY_TEXT,
         )
 
         # TNotebook styles (tabs)
@@ -345,24 +389,91 @@ class AetheroTheme:
             background=[("active", cls.LIGHT_GRAY), ("pressed", cls.BTN_ADD_BG)],
         )
 
-        # TCheckbutton styles
-        style.configure(
-            "TCheckbutton", background=cls.FRAME_BG, foreground=cls.PRIMARY_TEXT
+        # TCheckbutton and TRadiobutton styles
+        for indicator_style in ("TCheckbutton", "TRadiobutton"):
+            style.configure(
+                indicator_style,
+                background=cls.FRAME_BG,
+                foreground=cls.PRIMARY_TEXT,
+                indicatorbackground=cls.MID_GRAY,
+                indicatorforeground=cls.PRIMARY_TEXT,
+                upperbordercolor=cls.MUTED_TEXT,
+                lowerbordercolor=cls.MUTED_TEXT,
+            )
+            style.map(
+                indicator_style,
+                background=[("active", cls.FRAME_BG)],
+                indicatorbackground=[
+                    ("disabled", cls.FRAME_BG),
+                    ("pressed", cls.LIGHT_GRAY),
+                ],
+                indicatorforeground=[("disabled", cls.MUTED_TEXT)],
+            )
+
+        # Treeview styles. The default row height is a fixed pixel count, which
+        # clips text on HiDPI displays, so derive it from the font instead.
+        linespace = tkfont.Font(root=root, font=("TkDefaultFont", 10)).metrics(
+            "linespace"
         )
-
-        style.map("TCheckbutton", background=[("active", cls.FRAME_BG)])
-
-        # TRadiobutton styles
         style.configure(
-            "TRadiobutton", background=cls.FRAME_BG, foreground=cls.PRIMARY_TEXT
+            "Treeview",
+            background=cls.MID_GRAY,
+            foreground=cls.PRIMARY_TEXT,
+            fieldbackground=cls.MID_GRAY,
+            rowheight=linespace + cls.TREE_ROW_PADDING,
         )
+        style.map(
+            "Treeview",
+            background=[("selected", cls.PRIMARY_BLUE)],
+            foreground=[("disabled", cls.MUTED_TEXT), ("selected", "#ffffff")],
+        )
+        style.configure(
+            "Treeview.Heading",
+            background=cls.DARK_GRAY,
+            foreground=cls.PRIMARY_TEXT,
+            relief="flat",
+            padding=(6, 4),
+        )
+        style.map("Treeview.Heading", background=[("active", cls.LIGHT_GRAY)])
 
-        style.map("TRadiobutton", background=[("active", cls.LIGHT_GRAY)])
+        cls._set_classic_widget_defaults(root)
 
         # Configure root window
         root.configure(background=cls.DARK_BG)
 
         return style
+
+    @classmethod
+    def _set_classic_widget_defaults(cls, root: tk.Tk) -> None:
+        """Set colors for non-ttk widgets, including those Tk creates itself
+
+        Menus and combobox dropdown lists ignore ttk styles and otherwise take
+        their colors from the desktop's X resources.
+
+        Args:
+            root: The main Tkinter window
+        """
+        colors = {
+            "background": cls.MID_GRAY,
+            "foreground": cls.PRIMARY_TEXT,
+            "disabledForeground": cls.MUTED_TEXT,
+        }
+        selection = {
+            "selectBackground": cls.PRIMARY_BLUE,
+            "selectForeground": "#ffffff",
+        }
+        menu = {
+            "activeBackground": cls.PRIMARY_BLUE,
+            "activeForeground": "#ffffff",
+            "selectColor": cls.PRIMARY_TEXT,
+        }
+        for pattern, options in (
+            ("*Menu", colors | menu),
+            ("*Listbox", colors | selection),
+            ("*TCombobox*Listbox", colors | selection),
+        ):
+            for option, value in options.items():
+                root.option_add(f"{pattern}.{option}", value, cls.OPTION_PRIORITY)
 
     @classmethod
     def configure_text_widget(cls, widget: tk.Text) -> None:
@@ -405,36 +516,3 @@ class AetheroTheme:
             highlightbackground=cls.LIGHT_GRAY,
             highlightcolor=cls.CYAN_ACCENT,
         )
-
-    @classmethod
-    def configure_treeview(cls, widget: ttk.Treeview, style: ttk.Style) -> None:
-        """Configure a Treeview widget with dark theme colors
-
-        Args:
-            widget: Treeview widget to configure
-            style: ttk.Style object for configuring the treeview
-        """
-        # Configure treeview style
-        style.configure(
-            "Dark.Treeview",
-            background=cls.MID_GRAY,
-            foreground=cls.PRIMARY_TEXT,
-            fieldbackground=cls.MID_GRAY,
-            borderwidth=1,
-            relief="flat",
-        )
-        style.configure(
-            "Dark.Treeview.Heading",
-            background=cls.DARK_GRAY,
-            foreground=cls.PRIMARY_TEXT,
-            borderwidth=1,
-            relief="flat",
-        )
-        style.map(
-            "Dark.Treeview",
-            background=[("selected", cls.PRIMARY_BLUE)],
-            foreground=[("selected", cls.PRIMARY_TEXT)],
-        )
-
-        # Apply the style to the widget
-        widget.configure(style="Dark.Treeview")

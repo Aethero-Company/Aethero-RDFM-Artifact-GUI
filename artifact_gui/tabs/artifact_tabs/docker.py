@@ -18,6 +18,7 @@ from typing import TypedDict, Unpack
 
 import yaml
 
+from artifact_gui.file_dialog import place_dialog
 from artifact_gui.tabs.base_tab import BaseTab
 from artifact_gui.theme import AetheroTheme
 from artifact_gui.ui_constants import (
@@ -64,12 +65,7 @@ class DockerImageSelectionDialog:
         # Create dialog window
         self.dialog = tk.Toplevel(self.parent)
         self.dialog.title("Select Docker Images")
-        self.dialog.geometry("700x400")
-        self.dialog.transient(self.parent)
-        self.dialog.grab_set()
-
-        # Apply theme
-        style = AetheroTheme.apply_theme(self.dialog)
+        self.dialog.configure(background=AetheroTheme.FRAME_BG)
 
         # Create main frame
         main_frame = ttk.Frame(self.dialog, padding=STANDARD_PAD)
@@ -104,9 +100,6 @@ class DockerImageSelectionDialog:
         self.treeview.column("created", width=200)
         self.treeview.column("size", width=100)
 
-        # Apply dark theme to treeview
-        AetheroTheme.configure_treeview(self.treeview, style)
-
         # Add scrollbars
         y_scrollbar = ttk.Scrollbar(
             tree_frame, orient=tk.VERTICAL, command=self.treeview.yview
@@ -138,17 +131,8 @@ class DockerImageSelectionDialog:
         # Start loading images
         self._load_images()
 
-        # Center dialog on parent
-        self.dialog.update_idletasks()
-        x = (
-            self.parent.winfo_rootx()
-            + (self.parent.winfo_width() - self.dialog.winfo_width()) // 2
-        )
-        y = (
-            self.parent.winfo_rooty()
-            + (self.parent.winfo_height() - self.dialog.winfo_height()) // 2
-        )
-        self.dialog.geometry(f"+{x}+{y}")
+        # Size, center and show the dialog
+        place_dialog(self.dialog, self.parent)
 
         # Wait for dialog to close
         self.dialog.wait_window()
