@@ -122,6 +122,8 @@ class ContainerAppTab(ArchiveTab):
         # Balanced two-column layout
         self.form.columnconfigure(1, weight=2)
         self.form.columnconfigure(4, weight=2)
+        # Both lists span this row, so they get the spare height
+        self.form.rowconfigure(2, weight=1)
 
         self._setup_app_fields()
         self.setup_images_section()
