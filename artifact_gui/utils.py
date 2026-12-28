@@ -11,9 +11,14 @@ import tarfile
 import tkinter as tk
 from collections import defaultdict
 from pathlib import Path
-from tkinter import filedialog, ttk
+from tkinter import ttk
 from typing import TYPE_CHECKING, BinaryIO
 
+from artifact_gui.file_dialog import (
+    ask_directory,
+    ask_open_filename,
+    ask_save_filename,
+)
 from artifact_gui.logger import get_logger
 
 if TYPE_CHECKING:
@@ -154,7 +159,7 @@ def browse_file(
     if filetypes is None:
         filetypes = FILETYPES_ALL
 
-    filename = filedialog.askopenfilename(title=title, filetypes=filetypes)
+    filename = ask_open_filename(title=title, filetypes=filetypes)
 
     if filename:
         if var_set is not None:
@@ -184,7 +189,7 @@ def browse_directory(
     Returns:
         Selected directory path as string, or empty string if cancelled
     """
-    dirname = filedialog.askdirectory(title=title)
+    dirname = ask_directory(title=title)
     if dirname:
         if var_set is not None:
             var_set.set(dirname)
@@ -218,8 +223,8 @@ def browse_save_file(
     if filetypes is None:
         filetypes = FILETYPES_ALL
 
-    filename = filedialog.asksaveasfilename(
-        title=title, filetypes=filetypes, defaultextension=default_extension
+    filename = ask_save_filename(
+        title=title, filetypes=filetypes, default_extension=default_extension
     )
 
     if filename:

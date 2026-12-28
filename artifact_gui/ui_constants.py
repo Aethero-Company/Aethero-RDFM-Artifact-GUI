@@ -34,6 +34,12 @@ MAIN_WINDOW_WIDTH: int = 1400
 MAIN_WINDOW_HEIGHT: int = 950
 MAIN_WINDOW_GEOMETRY: str = f"{MAIN_WINDOW_WIDTH}x{MAIN_WINDOW_HEIGHT}"
 
+# Popup dialogs (file pickers, Docker image selection)
+DIALOG_PARENT_RATIO: float = 0.65  # Share of the main window to cover
+DIALOG_SCREEN_RATIO: float = 0.9  # Never larger than this share of the screen
+DIALOG_MIN_WIDTH: int = 800
+DIALOG_MIN_HEIGHT: int = 500
+
 # Header dimensions
 HEADER_HEIGHT: int = 50
 
