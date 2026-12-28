@@ -1,15 +1,19 @@
 import json
+import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
+from artifact_gui.container_delta import aethero_container_delta
 from artifact_gui.container_delta.aethero_container_delta import create_delta
 from artifact_gui.container_update import (
     build_app_archive,
     build_removal_archive,
     canonical_tag,
     check_services,
+    describe_delta,
     extract_base_images,
     merge_tags,
     read_image_archive,
@@ -56,6 +60,29 @@ class ImageArchiveTest(ContainerTest):
         self.assertEqual({}, full_info.missing_layers)
         self.assertEqual(full_info.tags, delta_info.tags)
         self.assertEqual([len(BASE_LAYER)], list(delta_info.missing_layers.values()))
+
+    def delta_report(self, base: Path, target: Path) -> str:
+        """Run the delta tool like the GUI does"""
+        command = [sys.executable, aethero_container_delta.__file__, "create"]
+        command += ["--base", base, "--target", target]
+        command += ["--output", self.root / "delta.tar.gz"]
+        return subprocess.run(
+            command, check=True, capture_output=True, text=True
+        ).stdout
+
+    def test_describes_image_without_new_layers(self) -> None:
+        old = self.image("v1.tar.gz", oci_files("app:v1", [BASE_LAYER, b"one"]))
+        new = self.image("v2.tar.gz", oci_files("app:v2", [BASE_LAYER, b"two"]))
+
+        changed = self.delta_report(old, new)
+        self.assertIn("delta: ", changed)
+        self.assertEqual(changed, describe_delta(changed, "3.3 KB"))
+
+        *layers, summary = describe_delta(
+            self.delta_report(old, old), "3.3 KB"
+        ).splitlines()
+        self.assertEqual(["reuse", "reuse"], [line.split("\t")[0] for line in layers])
+        self.assertTrue(summary.startswith("No new layers. The 3.3 KB are only"))
 
     def test_legacy_layout_with_shared_layer(self) -> None:
         config = json.dumps({"architecture": "arm64", "os": "linux"}).encode()

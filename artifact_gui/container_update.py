@@ -262,6 +262,27 @@ def archive_stem(name: str) -> str:
     return name
 
 
+def describe_delta(report: str, size: str) -> str:
+    """Make the delta tool's report clear for an image without new layers.
+
+    The tool calls the size of the whole file the delta. Without new layers, that is
+    only the size of the image details, which can look like a change.
+
+    Args:
+        report: Output of the tool's create command
+        size: Size of the file it wrote, as text
+    """
+    lines = report.splitlines()
+    if any(line.startswith("send\t") for line in lines):
+        return report
+    layers = [line for line in lines if not line.startswith("delta:")]
+    summary = (
+        f"No new layers. The {size} are only the image details, which every update "
+        "needs."
+    )
+    return "\n".join([*layers, summary]) + "\n"
+
+
 def extract_base_images(
     artifact: Path, directory: Path, check_cancelled: CheckCancelled = never_cancelled
 ) -> list[Path]:

@@ -336,8 +336,8 @@ class ContainerAppTab(ArchiveTab):
             if info.missing_layers:
                 size = format_size(sum(info.missing_layers.values()))
                 self.log(
-                    f"  Delta: {len(info.missing_layers)} layer(s) ({size}) must "
-                    "already be on the ECM\n"
+                    f"  Not included: {len(info.missing_layers)} layer(s) ({size}), "
+                    "which must already be on the ECM\n"
                 )
                 if update.legacy_index:
                     self.log(

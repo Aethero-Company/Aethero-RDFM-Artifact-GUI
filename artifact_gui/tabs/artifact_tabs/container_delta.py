@@ -9,7 +9,12 @@ from pathlib import Path
 from tkinter import ttk
 
 from artifact_gui.container_delta import aethero_container_delta
-from artifact_gui.container_update import archive_stem, extract_base_images
+from artifact_gui.container_update import (
+    archive_stem,
+    describe_delta,
+    extract_base_images,
+)
+from artifact_gui.tabs.archive_tab import format_size
 from artifact_gui.tabs.artifact_tabs.container_app import ContainerAppTab, ImageSource
 from artifact_gui.tabs.artifact_tabs.docker import DockerImageSelectionDialog
 from artifact_gui.theme import AetheroTheme
@@ -213,7 +218,7 @@ class ContainerDeltaCreator(ContainerAppTab):
             # The tool does not say which archive it could not use
             self._list_layers(chosen, base)
             raise BuildError(f"Cannot create a delta for {target.name}: {e}") from e
-        self.log(report)
+        self.log(describe_delta(report, format_size(output.stat().st_size)))
 
     def _closest_base(self, base: Path, candidates: list[Path], target: Path) -> Path:
         """Find the image that shares the most data with the target"""
