@@ -1,3 +1,4 @@
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -7,6 +8,7 @@ from artifact_gui.multifile_update import (
     MultifileEntry,
     build_multifile_archive,
     describe_entry,
+    format_index,
     normalize_destination,
 )
 from artifact_gui.update_archive import BuildError
@@ -154,6 +156,40 @@ class MultifileTest(unittest.TestCase):
             ("Deletes everything", MultifileEntry(directory, "/data/x", True)),
         ):
             self.assertTrue(describe_entry(entry).startswith(expected))
+
+    def test_format_index(self) -> None:
+        file = self.file("a.json")
+        configs = self.file("configs/b").parent
+        scripts = self.file("scripts/c").parent
+        update = self.root / "update.tar.gz"
+        build_multifile_archive(
+            [
+                MultifileEntry(file, "/data/app"),
+                MultifileEntry(configs, "/data/app/configs"),
+                MultifileEntry(scripts, "/data/scripts", True),
+            ]
+        ).write(update)
+        with tarfile.open(update) as tar:
+            index = tar.extractfile("index").read().decode()
+
+        self.assertEqual(
+            "scripts -> /data/scripts (overwrite)\n"
+            "a.json -> /data/app\n"
+            "configs -> /data/app/configs (merge)\n",
+            format_index(index),
+        )
+
+    def test_format_index_from_elsewhere(self) -> None:
+        for text, expected in (
+            ("app/index\n", "app/index\n"),
+            ("compose.yaml\nimage.tar.gz", "compose.yaml\nimage.tar.gz"),
+            ("a|b|c|d", "a|b|c|d"),
+            ("", ""),
+            ("2024/logs|/data/logs|m", "2024/logs -> /data/logs (merge)"),
+            ("a|/data|x", "a -> /data (x)"),
+        ):
+            with self.subTest(text):
+                self.assertEqual(expected, format_index(text))
 
 
 if __name__ == "__main__":

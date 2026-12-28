@@ -21,6 +21,7 @@ from artifact_gui.file_dialog import (
     ask_save_filename,
 )
 from artifact_gui.logger import get_logger
+from artifact_gui.multifile_update import format_index
 
 if TYPE_CHECKING:
     from artifact_gui.cli_executor import CLIExecutor
@@ -449,7 +450,8 @@ def pprint_tar_contents_from_fileobj(fileobj: BinaryIO) -> str:
             parts = member.name.strip("/").split("/")
             if is_index_file(member):
                 text = tar.extractfile(member).read().decode(errors="replace")
-                indexes += f"\n{member.name}:\n{textwrap.indent(text, '    ')}"
+                text = textwrap.indent(format_index(text), "    ")
+                indexes += f"\n{member.name}:\n{text}"
 
             current = struct
             for part in parts[:-1]:

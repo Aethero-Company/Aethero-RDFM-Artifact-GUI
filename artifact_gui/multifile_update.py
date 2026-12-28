@@ -47,6 +47,8 @@ PROTECTED_DIRS = frozenset(
 # The index format has no quoting, so these cannot appear in any path
 FORBIDDEN_CHARACTERS = "|\n\r\0"
 
+MODE_NAMES = {"m": "merge", "o": "overwrite"}
+
 
 @dataclass(frozen=True)
 class MultifileEntry:
@@ -165,6 +167,29 @@ def build_multifile_archive(entries: list[MultifileEntry]) -> UpdateArchive:
     _check_result(placed, archive)
     archive.add_bytes("index", ("\n".join(lines) + "\n").encode())
     return archive
+
+
+def format_index(text: str) -> str:
+    """Make the index of a multifile update easier to read.
+
+    Lines in another format, such as those of container updates, stay unchanged.
+
+    Args:
+        text: Content of the index
+    """
+    formatted = []
+    for number, line in enumerate(text.split("\n"), start=1):
+        source, *fields = line.split("|")
+        if len(fields) not in {1, 2}:
+            formatted.append(line)
+            continue
+        # Other numbers are not from build_multifile_archive, but real directories
+        destination, *mode = fields
+        entry = f"{source.removeprefix(f'{number}/')} -> {destination}"
+        if mode:
+            entry += f" ({MODE_NAMES.get(mode[0], mode[0])})"
+        formatted.append(entry)
+    return "\n".join(formatted)
 
 
 def _installed_paths(
