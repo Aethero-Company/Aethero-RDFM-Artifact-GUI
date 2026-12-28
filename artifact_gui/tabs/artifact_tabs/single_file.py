@@ -56,7 +56,10 @@ class SingleFileCreator(BaseTab):
 
         # Device type
         self.device_type_var, self.single_device_type_combo = self.create_labeled_combo(
-            self.single_file_frame, "Device Type:", row=1, values=SUPPORTED_DEVICE_TYPES
+            self.single_file_frame,
+            "Device Type:",
+            row=1,
+            values=list(SUPPORTED_DEVICE_TYPES),
         )
 
         # Output path
@@ -117,7 +120,7 @@ class SingleFileCreator(BaseTab):
         """Create a single-file artifact using the rdfm-artifact CLI"""
         input_file = self.single_file_input_var.get().strip()
         dest_dir = self.dest_dir_var.get().strip()
-        device_type = self.device_type_var.get().strip()
+        device_type = SUPPORTED_DEVICE_TYPES[self.device_type_var.get()]
         artifact_name = self.artifact_name_var.get().strip()
         rollback = self.rollback_var.get()
 
