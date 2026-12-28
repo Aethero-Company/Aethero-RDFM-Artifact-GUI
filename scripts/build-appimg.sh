@@ -10,14 +10,16 @@
 #
 # Requirements on the BUILD machine:
 #   - docker            (to compile rdfm-artifact via the project Dockerfile)
-#   - curl              (to download the relocatable Python)
-#   - appimagetool      (on PATH, or set APPIMAGETOOL=/path/to/appimagetool)
+#   - curl              (to download the relocatable Python and appimagetool)
+#
+# appimagetool is taken from APPIMAGETOOL or PATH if available, otherwise it is
+# downloaded once and cached in build/. FUSE is not needed to build.
 #
 # Usage:
 #   ./scripts/build-appimg.sh
 #
 # Environment overrides:
-#   APPIMAGETOOL   Path to appimagetool (default: first on PATH)
+#   APPIMAGETOOL   Path to appimagetool (default: first on PATH, else downloaded)
 #   PYTHON_VERSION python-build-standalone version tag (see PY_* below)
 #   OUTPUT         Output AppImage path (default: build/RDFM-Artifact-GUI-x86_64.AppImage)
 
@@ -41,6 +43,9 @@ PY_VERSION="${PYTHON_VERSION:-3.12.13}"
 PY_TARBALL="cpython-${PY_VERSION}+${PY_RELEASE}-x86_64-unknown-linux-gnu-install_only.tar.gz"
 PY_URL="https://github.com/astral-sh/python-build-standalone/releases/download/${PY_RELEASE}/${PY_TARBALL}"
 
+# Used only when appimagetool is not already installed (same URL as CI).
+APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+
 # Docker image / paths for the rdfm-artifact builder stage (see Dockerfile).
 BUILDER_IMAGE="rdfm-artifact-builder"
 BINARY_IN_IMAGE="/build/rdfm/tools/rdfm-artifact/rdfm-artifact"
@@ -55,8 +60,21 @@ command -v docker >/dev/null || die "docker not found on PATH"
 command -v curl   >/dev/null || die "curl not found on PATH"
 
 APPIMAGETOOL="${APPIMAGETOOL:-$(command -v appimagetool || true)}"
-[ -n "$APPIMAGETOOL" ] && [ -x "$APPIMAGETOOL" ] || die \
-  "appimagetool not found. Put it on PATH or set APPIMAGETOOL=/path/to/appimagetool"
+if [ -z "$APPIMAGETOOL" ]; then
+    APPIMAGETOOL="$BUILD_DIR/appimagetool-x86_64.AppImage"
+    if [ ! -x "$APPIMAGETOOL" ]; then
+        log "Downloading appimagetool"
+        mkdir -p "$BUILD_DIR"
+        # Rename only once complete, so an interrupted download is never reused.
+        curl -fL -o "$APPIMAGETOOL.part" "$APPIMAGETOOL_URL" \
+            || die "appimagetool download failed"
+        chmod +x "$APPIMAGETOOL.part"
+        mv "$APPIMAGETOOL.part" "$APPIMAGETOOL"
+    else
+        log "Using cached appimagetool: $APPIMAGETOOL"
+    fi
+fi
+[ -x "$APPIMAGETOOL" ] || die "appimagetool is not executable: $APPIMAGETOOL"
 
 # =============================================================================
 # Step 1: AppDir skeleton (clean each run so builds are reproducible)
@@ -141,7 +159,14 @@ cp "$PROJECT_DIR/artifact_gui/assets/app_icon.png" "$APPDIR/rdfm-artifact-gui.pn
 # Step 6: Package the AppDir into the final AppImage
 # =============================================================================
 log "Packaging AppImage with appimagetool"
-ARCH=x86_64 "$APPIMAGETOOL" "$APPDIR" "$OUTPUT" >/dev/null \
+# APPIMAGE_EXTRACT_AND_RUN lets an AppImage run without FUSE. It is an environment
+# variable rather than a flag so that a natively packaged appimagetool still works.
+# It leaves its unpacked files behind, so keep them out of /tmp and remove them.
+TOOL_TMP="$BUILD_DIR/appimagetool-tmp"
+trap 'rm -rf "$TOOL_TMP"' EXIT
+mkdir -p "$TOOL_TMP"
+ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 TMPDIR="$TOOL_TMP" \
+    "$APPIMAGETOOL" "$APPDIR" "$OUTPUT" >/dev/null \
     || die "appimagetool failed"
 
 ok "Built $OUTPUT ($(du -h "$OUTPUT" | cut -f1))"
