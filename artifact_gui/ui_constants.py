@@ -105,6 +105,16 @@ DOCKER_IMAGE_FILENAME: str = "docker-image.tar.gz"
 # Default app name for Docker artifacts
 DEFAULT_DOCKER_APP_NAME: str = "docker-app"
 
+# Platform of the images that supported devices can run
+DEVICE_PLATFORM: str = "linux/arm64"
+
+# =============================================================================
+# MULTIFILE ARTIFACT SETTINGS
+# =============================================================================
+
+# Directory on the device that rdfm-multifile unpacks updates from
+MULTIFILE_DEST_DIR: str = "/data/multifile-updates"
+
 # =============================================================================
 # PROGRESS BAR
 # =============================================================================

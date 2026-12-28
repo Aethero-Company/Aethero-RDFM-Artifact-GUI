@@ -47,15 +47,18 @@ Issues = "https://github.com/Aethero-Company/Aethero-RDFM-Artifact-GUI/issues"
 rdfm-artifact-gui = "artifact_gui.artifact_tool:main"
 
 [tool.setuptools]
-packages = ["artifact_gui", "artifact_gui.tabs", "artifact_gui.tabs.artifact_tabs"]
+packages = ["artifact_gui", "artifact_gui.tabs", "artifact_gui.tabs.artifact_tabs", "artifact_gui.container_delta"]
 package-dir = {"" = "."}
 
 [tool.setuptools.package-data]
 artifact_gui = ["*.json", "assets/*.png", "assets/*.jpg", "assets/*.ico"]
+"artifact_gui.container_delta" = ["README.md"]
 
 [tool.ruff]
 target-version = "py311"
 line-length = 88
+# Verbatim copy of a tool that is maintained in meta-aethero
+extend-exclude = ["artifact_gui/container_delta"]
 
 [tool.ruff.lint]
 select = [

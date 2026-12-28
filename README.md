@@ -139,6 +139,38 @@ pipx uninstall rdfm-artifact-gui
 ```
 </details>
 
+## Container and Multifile Artifacts
+
+These artifacts deliver an archive that is unpacked by another tool on the ECM. The GUI checks the contents against that tool's rules before it creates the artifact.
+
+| Tab | Use it to | Delivered to |
+| --- | --- | --- |
+| Docker Container | Install or update an app with complete images | `/data/container-updates` |
+| Container Delta | Update an app without sending the image layers that the ECM already has | `/data/container-updates` |
+| Container Removal | Uninstall an app. Docker volumes are kept | `/data/container-updates` |
+| Multifile | Install files and directories anywhere in `/data` | `/data/multifile-updates` |
+
+### Docker Container
+
+Installing or updating an app leaves other apps alone. This needs a container importer that supports `index-append`. For older ones, select **Old container importer (plain index)**. Never send such an artifact to an ECM with the current importer, because it would remove every other managed app.
+
+Images must be built for `linux/arm64`.
+
+### Container Delta
+
+Add each image of the app, then use **Set Base** to choose the release that the ECM has. The base can be:
+
+- An image archive (`docker save`, Docker 25 or newer)
+- The `.rdfm` artifact that installed that release, if it contained the full image
+
+The ECM keeps the current release and the one before it, so the base must be one of those. Updating an app replaces its list of images, so include the ones that did not change as well. Use the same release as both the new release and the base for those, which adds only a few KB.
+
+A delta artifact cannot be the base of a later delta. Keep a full archive of each release that you send as a delta.
+
+### Multifile
+
+The destination is always a directory. Files keep their name, and the *contents* of a directory are placed directly in the destination. **Overwrite** deletes everything in the destination first.
+
 ## Development
 
 For development, install with dev dependencies:
@@ -148,3 +180,9 @@ pip install -e '.[dev]'
 ```
 
 This project uses [ruff](https://github.com/astral-sh/ruff) for code formatting and linting
+
+The tests need Python 3.11.4 or newer. Run them from the root of the repository:
+
+```bash
+python3 -m unittest discover -s tests -t .
+```

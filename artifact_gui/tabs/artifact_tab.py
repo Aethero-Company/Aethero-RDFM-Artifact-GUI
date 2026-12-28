@@ -7,8 +7,11 @@ import tkinter as tk
 from tkinter import messagebox, ttk
 
 from artifact_gui.tabs.artifact_tabs import (
+    ContainerDeltaCreator,
+    ContainerRemovalCreator,
     DeltaRootfsCreator,
     DockerCreator,
+    MultifileCreator,
     SingleFileCreator,
     ZephyrCreator,
 )
@@ -67,6 +70,9 @@ class ArtifactTab(BaseTab):
         self.setup_single_file_tab()
         self.setup_delta_tab()
         self.setup_docker_tab()
+        self.setup_container_delta_tab()
+        self.setup_container_removal_tab()
+        self.setup_multifile_tab()
         self.setup_zephyr_tab()
 
         # Output area at the bottom (40% of available space)
@@ -116,6 +122,33 @@ class ArtifactTab(BaseTab):
         self.docker_creator = DockerCreator(self.creator_notebook, self.cli_executor)
         self.creator_notebook.add(
             self.docker_creator.frame, text="Docker Container Artifact"
+        )
+
+    def setup_container_delta_tab(self) -> None:
+        """Setup the Container Delta artifact tab"""
+        self.container_delta_creator = ContainerDeltaCreator(
+            self.creator_notebook, self.cli_executor
+        )
+        self.creator_notebook.add(
+            self.container_delta_creator.frame, text="Container Delta Artifact"
+        )
+
+    def setup_container_removal_tab(self) -> None:
+        """Setup the Container Removal artifact tab"""
+        self.container_removal_creator = ContainerRemovalCreator(
+            self.creator_notebook, self.cli_executor
+        )
+        self.creator_notebook.add(
+            self.container_removal_creator.frame, text="Container Removal Artifact"
+        )
+
+    def setup_multifile_tab(self) -> None:
+        """Setup the Multifile artifact tab"""
+        self.multifile_creator = MultifileCreator(
+            self.creator_notebook, self.cli_executor
+        )
+        self.creator_notebook.add(
+            self.multifile_creator.frame, text="Multifile Artifact"
         )
 
     def setup_zephyr_tab(self) -> None:
