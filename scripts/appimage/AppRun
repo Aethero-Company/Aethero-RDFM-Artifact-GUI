@@ -6,7 +6,8 @@
 # the GUI.
 HERE="$(dirname "$(readlink -f "$0")")"
 export PATH="$HERE/usr/bin:$PATH"
-export LD_LIBRARY_PATH="$HERE/usr/lib:$LD_LIBRARY_PATH"
+# No trailing colon when it was unset: an empty entry means the current directory.
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # With --cli, act as the rdfm-artifact CLI: drop the flag and forward the rest
 # to the bundled binary (already on PATH above). Otherwise launch the GUI.
@@ -15,4 +16,6 @@ if [ "$1" = "--cli" ]; then
     exec rdfm-artifact "$@"
 fi
 
-exec "$HERE/usr/python/bin/python3" -m artifact_gui.artifact_tool "$@"
+# -I keeps Python to the bundled code. Without it, -m searches the current
+# directory first, so starting from a source checkout would run that code instead.
+exec "$HERE/usr/python/bin/python3" -I -m artifact_gui.artifact_tool "$@"
