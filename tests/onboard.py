@@ -6,52 +6,112 @@ so that tests can check what an update would do. They are not the real code.
 """
 
 import gzip
+import os
 import shutil
 import tarfile
 import tempfile
 from pathlib import Path, PurePosixPath
 
+# Folders that rdfm-multifile never installs into. Not taken from the GUI, so that a
+# mistake there is noticed.
+FORBIDDEN = tuple(
+    PurePosixPath("/data", name)
+    for name in (
+        ".container-staging",
+        ".multifile-staging",
+        "container-update-status",
+        "journal",
+        "kernel-backups",
+        "multifile-update-status",
+        "multifile-updates",
+    )
+)
+
 
 def install_multifile(update: Path, data: Path) -> None:
-    """Unpack an update and apply its index, with `data` standing in for /data.
+    """Install an update, with `data` standing in for /data.
 
-    Raises an exception wherever the real tool would log an error.
+    Raises an exception and changes nothing wherever the real tool would reject the
+    update.
     """
-
-    def on_device(destination: str) -> Path:
-        assert destination == "/data" or destination.startswith("/data/")
-        return data / destination.removeprefix("/data").lstrip("/")
-
     with tempfile.TemporaryDirectory(dir=data.parent) as staging:
-        root = Path(staging).resolve()
-        with tarfile.open(update, "r") as tar:
-            tar.extractall(root, filter="data")
-        for raw_line in (root / "index").read_text().splitlines():
-            line = raw_line.strip()
-            fields = line.split("|")
-            if len(fields) not in (2, 3) or fields[2:] not in ([], ["m"], ["o"]):
-                raise ValueError(f"bad index line: {line}")
-            source = (root / fields[0]).resolve()
-            destination = on_device(fields[1])
-            if not source.exists() or root not in source.parents:
-                raise ValueError(f"bad source: {line}")
-            destination.mkdir(parents=True, exist_ok=True)
-            if not source.is_dir():
-                shutil.move(source, destination / source.name)
-                continue
-            if fields[2:] == ["o"]:
-                for item in destination.iterdir():
-                    if item.is_dir():
-                        shutil.rmtree(item)
-                    else:
-                        item.unlink()
-            for item in list(source.rglob("*")):
-                target = destination / item.relative_to(source)
-                if item.is_dir():
-                    target.mkdir(parents=True, exist_ok=True)
-                else:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    shutil.move(item, target)
+        stage, result = Path(staging, "stage"), Path(staging, "data")
+        _unpack_multifile(update, stage)
+        shutil.copytree(data, result, symlinks=True)
+        installed: dict[PurePosixPath, Path] = {}
+        for line in (stage / "index").read_text().splitlines():
+            _install_entry(line.strip(), stage, result, installed)
+        shutil.rmtree(data)
+        result.rename(data)
+
+
+def _unpack_multifile(update: Path, stage: Path) -> None:
+    """Unpack an update, following the rules for its members"""
+    stage.mkdir()
+    with tarfile.open(update, "r|gz") as tar:
+        for member in tar:
+            path = stage / member.name
+            if ".." in path.parts or os.path.lexists(path):
+                raise ValueError(f"unsafe or duplicate member: {member.name}")
+            if any(parent.is_symlink() for parent in path.parents):
+                raise ValueError(f"member behind a link: {member.name}")
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if member.isdir():
+                path.mkdir()
+            elif member.issym():
+                path.symlink_to(member.linkname)
+            elif member.isreg():
+                path.write_bytes(tar.extractfile(member).read())
+                path.chmod(member.mode & 0o775)
+            else:
+                raise ValueError(f"unsupported member: {member.name}")
+
+
+def _install_entry(
+    line: str, stage: Path, result: Path, installed: dict[PurePosixPath, Path]
+) -> None:
+    """Install what one line of the index asks for"""
+    source_name, destination, *mode = line.split("|")
+    source, folder = stage / source_name, PurePosixPath(destination)
+    if mode not in ([], ["m"], ["o"]) or not os.path.lexists(source):
+        raise ValueError(f"bad index line: {line}")
+
+    items = {folder / source.name: source}
+    if source.is_dir():
+        items = {folder / path.relative_to(source): path for path in source.rglob("*")}
+        if mode == ["o"]:
+            if any(path == folder or folder in path.parents for path in installed):
+                raise ValueError(f"overwrites something that was just changed: {line}")
+            shutil.rmtree(_on_device(folder, result), ignore_errors=True)
+        _on_device(folder, result).mkdir(parents=True, exist_ok=True)
+        installed[folder] = source
+    for path, item in sorted(items.items()):
+        target = _on_device(path, result)
+        if any(installed.get(parent, stage).is_symlink() for parent in path.parents):
+            raise ValueError(f"goes through a link of the same update: {path}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if item.is_dir() and not item.is_symlink():
+            target.mkdir(exist_ok=True)
+        elif path in installed:
+            raise ValueError(f"installed twice: {path}")
+        else:
+            if item.is_symlink():
+                leads_to = os.path.normpath(path.parent / item.readlink())
+                _check_allowed(PurePosixPath(leads_to))
+            shutil.copy2(item, target.with_name("new"), follow_symlinks=False)
+            target.with_name("new").replace(target)
+        installed[path] = item
+
+
+def _on_device(path: PurePosixPath, result: Path) -> Path:
+    """Get where a path on the ECM is in the test"""
+    _check_allowed(path)
+    return result / path.relative_to("/data")
+
+
+def _check_allowed(path: PurePosixPath) -> None:
+    if any(path == folder or folder in path.parents for folder in FORBIDDEN):
+        raise ValueError(f"in a forbidden folder: {path}")
 
 
 def unpack_container_update(update: Path) -> dict[str, bytes | None]:

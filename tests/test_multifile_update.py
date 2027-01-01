@@ -1,9 +1,12 @@
+import shutil
+import stat
 import tarfile
 import tempfile
 import unittest
 from pathlib import Path
 
 from artifact_gui.multifile_update import (
+    FORBIDDEN_DIRS,
     PROTECTED_DIRS,
     MultifileEntry,
     build_multifile_archive,
@@ -12,7 +15,7 @@ from artifact_gui.multifile_update import (
     normalize_destination,
 )
 from artifact_gui.update_archive import BuildError
-from tests.onboard import install_multifile
+from tests.onboard import FORBIDDEN, install_multifile
 
 
 class MultifileTest(unittest.TestCase):
@@ -31,13 +34,17 @@ class MultifileTest(unittest.TestCase):
 
     def install(self, *entries: MultifileEntry) -> dict[str, str]:
         update = self.root / "update.tar.gz"
-        build_multifile_archive(list(entries)).write(update)
+        self.notes: list[str] = []
+        build_multifile_archive(list(entries), self.notes.append).write(update)
         install_multifile(update, self.data)
-        return {
-            str(path.relative_to(self.data)): path.read_text()
-            for path in self.data.rglob("*")
-            if path.is_file()
-        }
+        found = {}
+        for path in self.data.rglob("*"):
+            name = str(path.relative_to(self.data))
+            if path.is_symlink():
+                found[name] = f"-> {path.readlink()}"
+            elif path.is_file():
+                found[name] = path.read_text()
+        return found
 
     def assert_conflict(self, message: str, *entries: MultifileEntry) -> None:
         with self.assertRaisesRegex(BuildError, message):
@@ -115,6 +122,162 @@ class MultifileTest(unittest.TestCase):
             MultifileEntry(self.file("other"), "/data/app/name"),
         )
 
+    def test_same_entry_twice(self) -> None:
+        source = self.file("configs/a")
+        for path in (source, source.parent):
+            entry = MultifileEntry(path, "/data/app")
+            self.assert_conflict("installed to /data/app/a twice", entry, entry)
+        self.assertEqual(
+            {"one/a": "new", "two/a": "new"},
+            self.install(
+                MultifileEntry(source, "/data/one"), MultifileEntry(source, "/data/two")
+            ),
+        )
+
+    def test_overwriting_a_directory_of_another_entry(self) -> None:
+        """rdfm-multifile rejects this even if the directory is still empty"""
+        source = self.file("configs/a").parent
+        outer = self.root / "local/outer"
+        (outer / "inner").mkdir(parents=True)
+        self.assert_conflict(
+            "cannot overwrite /data/app/inner",
+            MultifileEntry(outer, "/data/app", overwrite=True),
+            MultifileEntry(source, "/data/app/inner", overwrite=True),
+        )
+
+    def test_forbidden_directories(self) -> None:
+        self.assertEqual({str(path) for path in FORBIDDEN}, FORBIDDEN_DIRS)
+        file = self.file("configs/a")
+        for path in sorted(FORBIDDEN_DIRS):
+            above = self.file(f"above{path}/x").parents[1]
+            with self.subTest(path):
+                for destination in (path, f"{path}/sub"):
+                    for overwrite in (False, True):
+                        self.assert_conflict(
+                            f"into {path}",
+                            MultifileEntry(file.parent, destination, overwrite),
+                        )
+                    self.assert_conflict(
+                        f"into {path}", MultifileEntry(file, destination)
+                    )
+                self.assert_conflict(f"to {path}", MultifileEntry(above, "/data"))
+            shutil.rmtree(above)
+        build_multifile_archive([MultifileEntry(file, "/data/journal2")])
+
+    def test_links_are_kept(self) -> None:
+        library = self.file("lib/libfoo.so.1.2").parent
+        links = {
+            "libfoo.so": "libfoo.so.1",
+            "libfoo.so.1": "libfoo.so.1.2",
+            "folder": "../lib",
+            "current": "../releases/3",
+            "python": "/usr/bin/python3",
+            "network": "/data/.network/10-aethero-network.conf",
+            "data": "/data",
+            "root": "/",
+        }
+        for name, target in links.items():
+            (library / name).symlink_to(target)
+
+        installed = self.install(MultifileEntry(library, "/data/lib"))
+
+        self.assertEqual(
+            {"lib/libfoo.so.1.2": "new"}
+            | {f"lib/{name}": f"-> {target}" for name, target in links.items()},
+            installed,
+        )
+        self.assertIn("not in this update", self.notes[0])
+        self.assertEqual(
+            [
+                "  /data/lib/current -> ../releases/3",
+                "  /data/lib/network -> /data/.network/10-aethero-network.conf",
+                "  /data/lib/python -> /usr/bin/python3",
+            ],
+            self.notes[1:],
+        )
+
+    def test_picked_links_are_followed(self) -> None:
+        file = self.file("configs/a")
+        for target in (file, file.parent):
+            link = self.root / "local" / f"picked-{target.name}"
+            link.symlink_to(target)
+        self.assertEqual(
+            {"picked-a": "new", "x/a": "new"},
+            self.install(
+                MultifileEntry(self.root / "local/picked-a"),
+                MultifileEntry(self.root / "local/picked-configs", "/data/x"),
+            ),
+        )
+        self.assertEqual([], self.notes)
+
+    def test_links_into_forbidden_directories(self) -> None:
+        folder = self.file("tree/sub/file").parents[1]
+        link = folder / "sub/bad"
+        (folder / "to-data").symlink_to("/data")
+        for path in sorted(FORBIDDEN_DIRS):
+            name = path.removeprefix("/data/")
+            for target in (
+                path,
+                f"{path}/x",
+                f"../../{name}",
+                f"/usr/../data/./{name}/",
+                f"../to-data/{name}/x",
+            ):
+                with self.subTest(target):
+                    link.symlink_to(target)
+                    self.assert_conflict(
+                        f"/data/app/sub/bad -> .* points into {path}",
+                        MultifileEntry(folder, "/data/app"),
+                    )
+                    link.unlink()
+        link.symlink_to("/data/journal2")
+        self.install(MultifileEntry(folder, "/data/app"))
+
+    def test_link_loops(self) -> None:
+        folder = self.file("tree/file").parent
+        (folder / "one").symlink_to("two")
+        (folder / "two").symlink_to("/data/app/one")
+        self.assert_conflict("leads back", MultifileEntry(folder, "/data/app"))
+
+    def test_nothing_is_installed_through_a_link(self) -> None:
+        folder = self.file("tree/file").parent
+        (folder / "link").symlink_to("/usr")
+        self.assert_conflict(
+            "file or link at /data/app/link",
+            MultifileEntry(folder, "/data/app"),
+            MultifileEntry(folder / "file", "/data/app/link/sub"),
+        )
+
+    def test_permissions(self) -> None:
+        folder = self.file("tree/0644").parent
+        for mode in (0o600, 0o666, 0o700, 0o755, 0o777):
+            self.file(f"tree/{mode:04o}").chmod(mode)
+
+        self.install(MultifileEntry(folder, "/data/app"))
+
+        for name, mode in {
+            "0600": 0o600,
+            "0666": 0o664,
+            "0700": 0o700,
+            "0755": 0o755,
+            "0777": 0o775,
+        }.items():
+            status = (self.data / "app" / name).stat()
+            self.assertEqual(mode, stat.S_IMODE(status.st_mode))
+        reason = "because write access for everyone is removed"
+        self.assertEqual(
+            [
+                f"/data/app/0666: 0666 will become 0664, {reason}",
+                f"/data/app/0777: 0777 will become 0775, {reason}",
+            ],
+            self.notes,
+        )
+
+        for number in range(8):
+            self.file(f"tree/{number}").chmod(0o666)
+        self.install(MultifileEntry(folder, "/data/app"))
+        self.assertEqual("The same applies to 5 more files, 10 in total", self.notes[5])
+
     def test_bad_entries(self) -> None:
         source = self.file("app.conf")
         self.assert_conflict("at least one")
@@ -126,7 +289,7 @@ class MultifileTest(unittest.TestCase):
         self.assert_conflict("cannot contain", MultifileEntry(self.file("a\nb")))
 
     def test_protected_directories(self) -> None:
-        self.assertEqual(18, len(PROTECTED_DIRS))
+        self.assertEqual(22, len(PROTECTED_DIRS))
         source = self.file("configs/a").parent
         for path in ("/data", "/data/", "/data/./docker//"):
             self.assert_conflict("protected", MultifileEntry(source, path, True))
@@ -186,7 +349,7 @@ class MultifileTest(unittest.TestCase):
             ("a|b|c|d", "a|b|c|d"),
             ("", ""),
             ("2024/logs|/data/logs|m", "2024/logs -> /data/logs (merge)"),
-            ("a|/data|x", "a -> /data (x)"),
+            ("a|/data|overwrite", "a -> /data (invalid mode: overwrite)"),
         ):
             with self.subTest(text):
                 self.assertEqual(expected, format_index(text))

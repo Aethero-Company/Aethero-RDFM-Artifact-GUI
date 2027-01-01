@@ -221,7 +221,10 @@ class MultifileCreator(ArchiveTab):
         self, entries: list[MultifileEntry], _staging: Path
     ) -> UpdateArchive:
         """Build the update archive. Runs in the worker thread."""
-        archive = build_multifile_archive(entries)
+        notes: list[str] = []
+        archive = build_multifile_archive(entries, notes.append)
         for entry in entries:
             self.log(f"{entry.source}: {describe_entry(entry)}\n")
+        for note in notes:
+            self.log(f"{note}\n")
         return archive

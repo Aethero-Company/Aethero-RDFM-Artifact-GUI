@@ -2,16 +2,18 @@
 Update Archive - Writes the .tar.gz payloads that are unpacked on the ECM
 
 The container importer rejects a whole update if its archive contains links,
-special files, duplicate names or unsafe paths. The multifile installer has
-similar limits and no rollback. Everything is therefore checked here, before
-the archive is written.
+special files, duplicate names or unsafe paths. The multifile installer has the
+same limits, but accepts symbolic links. Everything is therefore checked here,
+before the archive is written.
 """
 
 import io
+import os
 import stat
 import tarfile
 import time
 from collections.abc import Callable, Iterator
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import BinaryIO
 
@@ -24,6 +26,17 @@ class BuildError(Exception):
 
 class BuildCancelled(Exception):  # noqa: N818
     """The user cancelled the build"""
+
+
+@dataclass(frozen=True)
+class Link:
+    """A symbolic link to store in an archive"""
+
+    target: str
+
+
+# A file to read, literal content, a link, or None for a directory
+Content = Path | bytes | Link | None
 
 
 def never_cancelled() -> None:
@@ -46,31 +59,29 @@ class UpdateArchive:
     """Collects the contents of an update, then writes them as a .tar.gz"""
 
     def __init__(self) -> None:
-        # Archive name -> file to read, literal content, or None for a directory
-        self._entries: dict[str, Path | bytes | None] = {}
+        self._entries: dict[str, Content] = {}
 
     def add_bytes(self, name: str, content: bytes) -> None:
         """Add a file with the given content"""
         self._put(name, content)
 
-    def add(self, name: str, source: Path) -> None:
+    def add(self, name: str, source: Path, keep_links: bool = False) -> None:
         """Add a file, or a directory with everything in it.
-
-        Links are followed and stored as the files they point to.
 
         Args:
             name: Path inside the archive
-            source: File or directory to add
+            source: File or directory to add. Followed if it is a link itself
+            keep_links: Store links inside the directory as links. Otherwise they
+                are followed and stored as the files they point to
 
         Raises:
             BuildError: If something cannot be stored
         """
-        self._add(name, source, frozenset())
+        self._add(name, source, frozenset(), keep_links)
 
-    def items(self) -> Iterator[tuple[str, bool]]:
-        """Get the (name, is_directory) of every entry"""
-        for name, content in self._entries.items():
-            yield name, content is None
+    def items(self) -> Iterator[tuple[str, Content]]:
+        """Get the name and content of every entry"""
+        yield from self._entries.items()
 
     def write(
         self, output: Path, check_cancelled: CheckCancelled = never_cancelled
@@ -95,7 +106,9 @@ class UpdateArchive:
                 f"Could not write {output.name}: {where}{e.strerror or e}"
             ) from e
 
-    def _add(self, name: str, source: Path, parents: frozenset) -> None:
+    def _add(
+        self, name: str, source: Path, parents: frozenset, keep_links: bool
+    ) -> None:
         try:
             info = source.stat()
             children = sorted(source.iterdir()) if stat.S_ISDIR(info.st_mode) else []
@@ -111,11 +124,16 @@ class UpdateArchive:
                 raise BuildError(f"{source} links back to a directory that contains it")
             self._put(name, None)
             for child in children:
-                self._add(f"{name}/{child.name}", child, parents | {identity})
+                child_name = f"{name}/{child.name}"
+                if keep_links and child.is_symlink():
+                    # Path.readlink() would leave out parts such as a leading ./
+                    self._put(child_name, Link(os.readlink(child)))  # noqa: PTH115
+                else:
+                    self._add(child_name, child, parents | {identity}, keep_links)
         else:
             raise BuildError(f"{source} is not a regular file or directory")
 
-    def _put(self, name: str, content: Path | bytes | None) -> None:
+    def _put(self, name: str, content: Content) -> None:
         path = PurePosixPath(name)
         if path.is_absolute() or not path.parts or ".." in path.parts or "\0" in name:
             raise BuildError(f"Unsafe path in update: {name!r}")
@@ -127,16 +145,21 @@ class UpdateArchive:
     def _write_entry(
         tar: tarfile.TarFile,
         name: str,
-        content: Path | bytes | None,
+        content: Content,
         check_cancelled: CheckCancelled,
     ) -> None:
-        # Built by hand because TarFile.add() stores links and local user names
+        # Built by hand because TarFile.add() stores hard links and local user names
         info = tarfile.TarInfo(name)
         info.uname = info.gname = "root"
         info.mtime = int(time.time())
         if content is None:
             info.type = tarfile.DIRTYPE
             info.mode = 0o755
+            tar.addfile(info)
+        elif isinstance(content, Link):
+            info.type = tarfile.SYMTYPE
+            info.mode = 0o777
+            info.linkname = content.target
             tar.addfile(info)
         elif isinstance(content, bytes):
             info.size = len(content)
