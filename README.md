@@ -15,21 +15,23 @@ A Python/Tkinter desktop application that provides a graphical interface for RDF
 
 1. **Download the AppImage**
 
+   Its filename contains the version, such as `RDFM-Artifact-GUI-0.3.0-x86_64.AppImage`. The commands below work with any version, as long as only one is in the directory.
+
 2. **Ensure the AppImage is executable**
    ```bash
-   chmod +x RDFM-Artifact-GUI-x86_64.AppImage
+   chmod +x RDFM-Artifact-GUI-*-x86_64.AppImage
    ```
 
 3. **Run the application**
    ```bash
-   ./RDFM-Artifact-GUI-x86_64.AppImage
+   ./RDFM-Artifact-GUI-*-x86_64.AppImage
    ```
 
 4. **Use the CLI**
 
    If access to the rdfm-artifact CLI is needed, it can be accessed with 
    ```bash
-   ./RDFM-Artifact-GUI-x86_64.AppImage --cli
+   ./RDFM-Artifact-GUI-*-x86_64.AppImage --cli
    ```
 <details>
 <summary>Docker Installation</summary>
