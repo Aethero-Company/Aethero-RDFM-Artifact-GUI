@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "artifact_gui"
-version = "0.3.0"
+version = "0.3.2"
 description = "A graphical interface for creating and inspecting RDFM artifacts"
 readme = "README.md"
 license = {text = "Apache-2.0"}
