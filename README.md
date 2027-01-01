@@ -171,6 +171,12 @@ A delta artifact cannot be the base of a later delta. Keep a full archive of eac
 
 The destination is always a directory. Files keep their name, and the *contents* of a directory are placed directly in the destination. **Overwrite** deletes everything in the destination first.
 
+This needs an ECM with the transactional `rdfm-multifile`, which has the command `rdfm-multifile-status`. It installs either everything in an update or nothing, so one entry that it rejects stops the whole update. The GUI refuses entries that are certain to be rejected, but it cannot see what is already on the ECM. `rdfm-multifile-status` shows there whether an update was installed, and why not.
+
+- **Reserved directories:** nothing can be installed into these directories, and links must not point into them: `/data/multifile-updates`, `/data/.multifile-staging`, `/data/multifile-update-status`, `/data/.container-staging`, `/data/container-update-status`, `/data/journal` and `/data/kernel-backups`.
+- **Links:** symbolic links inside a directory are sent as links, exactly as they are. The output lists those that point to something outside the update, because that has to be on the ECM already. A file or directory that you pick directly is followed if it is a link.
+- **Permissions:** files keep their permissions, except that write access for everyone is removed. They belong to root, so a container that runs as another user cannot read a file with permissions such as 0600.
+
 ## Development
 
 For development, install with dev dependencies:

@@ -461,6 +461,8 @@ def pprint_tar_contents_from_fileobj(fileobj: BinaryIO) -> str:
                 current[parts[-1]]
             elif member.isfile():
                 current["__files__"].append(parts[-1])
+            elif member.issym():
+                current["__files__"].append(f"{parts[-1]} -> {member.linkname}")
 
     return _pprint_struct(struct) + indexes
 

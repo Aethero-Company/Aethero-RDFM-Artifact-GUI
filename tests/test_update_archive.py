@@ -44,6 +44,32 @@ class UpdateArchiveTest(unittest.TestCase):
             self.assertEqual(b"content", tar.extractfile("app/link").read())
             self.assertEqual(b"content", tar.extractfile("app/hardlink").read())
 
+    def test_links_can_be_kept(self) -> None:
+        targets = {
+            "link": "file",
+            "missing": "../x",
+            "absolute": "/usr/",
+            "loop": "./.",
+        }
+        for name, target in targets.items():
+            (self.source / name).symlink_to(target)
+        picked = self.root / "picked"
+        picked.symlink_to(self.source)
+        archive = UpdateArchive()
+
+        archive.add("app", picked, keep_links=True)
+        archive.write(self.output)
+
+        with tarfile.open(self.output) as tar:
+            members = {member.name: member for member in tar}
+        self.assertTrue(members.pop("app").isdir())
+        self.assertTrue(members.pop("app/file").isreg())
+        self.assertTrue(all(member.issym() for member in members.values()))
+        self.assertEqual(
+            {f"app/{name}": target for name, target in targets.items()},
+            {name: member.linkname for name, member in members.items()},
+        )
+
     def test_metadata(self) -> None:
         script = self.source / "script"
         script.write_text("")
