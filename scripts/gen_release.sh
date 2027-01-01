@@ -22,6 +22,14 @@ if git rev-parse -q --verify "refs/tags/$VERSION" >/dev/null; then
     exit 1
 fi
 
+# The release workflow refuses a tag that does not match the version. Read the version
+# from the commit that gets the tag, since a version bump may not be committed yet.
+APP_VERSION="$(git -C "$PROJECT_DIR" show HEAD:pyproject.toml | sed -n 's/^version = "\(.*\)"$/\1/p')"
+if [[ "$VERSION" != "v$APP_VERSION" ]]; then
+    echo "ERROR: tag '$VERSION' does not match version '$APP_VERSION' in the committed pyproject.toml" >&2
+    exit 1
+fi
+
 TMP_RELEASE_NOTES=/tmp/release_notes_$1.md
 trap 'rm -f "$TMP_RELEASE_NOTES"' EXIT
 

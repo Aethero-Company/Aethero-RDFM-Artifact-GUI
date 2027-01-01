@@ -11,6 +11,8 @@ jobs:
   validate-tag:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Enforce semantic-version tag
         run: |
           # Official semver regex (https://semver.org), prefixed with 'v'.
@@ -20,6 +22,15 @@ jobs:
             exit 1
           fi
           echo "Tag '${{ github.ref_name }}' is valid semver."
+
+      - name: Make sure the tag matches the version
+        run: |
+          # The AppImage is named after the version in pyproject.toml
+          APP_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)"
+          if [ "${{ github.ref_name }}" != "v$APP_VERSION" ]; then
+            echo "ERROR: tag '${{ github.ref_name }}' does not match version '$APP_VERSION' in pyproject.toml"
+            exit 1
+          fi
 
   build:
     needs: validate-tag
@@ -48,13 +59,16 @@ jobs:
         pattern: rdfm-artifact-*
 
     - name: Verify the AppImage is present
+      id: appimage
       run: |
-        APPIMAGE=artifacts/RDFM-Artifact-GUI-x86_64.AppImage
+        TAG="${{ github.ref_name }}"
+        APPIMAGE="artifacts/RDFM-Artifact-GUI-${TAG#v}-x86_64.AppImage"
         if [ ! -f "$APPIMAGE" ]; then
           echo "ERROR: $APPIMAGE not found"
           exit 1
         fi
         echo "AppImage to release: $APPIMAGE"
+        echo "path=$APPIMAGE" >> "$GITHUB_OUTPUT"
 
     - name: Get release notes from tag
       id: release_notes
@@ -76,5 +90,5 @@ jobs:
       with:
         tag: ${{ github.ref_name }}
         name: Release ${{ github.ref_name }}
-        artifacts: "artifacts/RDFM-Artifact-GUI-x86_64.AppImage"
+        artifacts: "${{ steps.appimage.outputs.path }}"
         bodyFile: "${{ github.workspace }}/release_notes.md"

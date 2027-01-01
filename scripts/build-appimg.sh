@@ -21,7 +21,8 @@
 # Environment overrides:
 #   APPIMAGETOOL   Path to appimagetool (default: first on PATH, else downloaded)
 #   PYTHON_VERSION python-build-standalone version tag (see PY_* below)
-#   OUTPUT         Output AppImage path (default: build/RDFM-Artifact-GUI-x86_64.AppImage)
+#   OUTPUT         Output AppImage path
+#                  (default: build/RDFM-Artifact-GUI-<version>-x86_64.AppImage)
 
 set -euo pipefail
 
@@ -30,7 +31,6 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 BUILD_DIR="$PROJECT_DIR/build"
 APPDIR="$BUILD_DIR/AppDir"
-OUTPUT="${OUTPUT:-$BUILD_DIR/RDFM-Artifact-GUI-x86_64.AppImage}"
 # Checked-in AppImage root files (AppRun, .desktop) copied into the AppDir.
 TEMPLATE_DIR="$SCRIPT_DIR/appimage"
 
@@ -58,6 +58,11 @@ die()  { echo -e "\033[0;31m[FAIL]\033[0m $*" >&2; exit 1; }
 # --- Preflight ---------------------------------------------------------------
 command -v docker >/dev/null || die "docker not found on PATH"
 command -v curl   >/dev/null || die "curl not found on PATH"
+
+# The version that pip installs into the bundle, so the filename always matches it.
+APP_VERSION="$(sed -n 's/^version = "\(.*\)"$/\1/p' "$PROJECT_DIR/pyproject.toml")"
+[ -n "$APP_VERSION" ] || die "no version found in pyproject.toml"
+OUTPUT="${OUTPUT:-$BUILD_DIR/RDFM-Artifact-GUI-$APP_VERSION-x86_64.AppImage}"
 
 APPIMAGETOOL="${APPIMAGETOOL:-$(command -v appimagetool || true)}"
 if [ -z "$APPIMAGETOOL" ]; then
